@@ -1,0 +1,947 @@
+<!doctype html>
+<html lang="en" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Interactive Algorithm Tutor</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <style>
+    body {
+      box-sizing: border-box;
+    }
+    
+    * {
+      font-family: 'Space Grotesk', sans-serif;
+    }
+    
+    .code-font {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    
+    .bar {
+      transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+      position: relative;
+      border-radius: 8px 8px 0 0;
+    }
+    
+    .bar::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.8), transparent);
+      border-radius: 8px 8px 0 0;
+    }
+    
+    .bar.comparing {
+      animation: comparing-pulse 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+      box-shadow: 0 0 30px rgba(99, 102, 241, 0.8), inset 0 0 20px rgba(99, 102, 241, 0.3);
+    }
+    
+    .bar.swapping {
+      animation: swapping-flip 0.5s cubic-bezier(0.68, -0.55, 0.265, 1.55) forwards;
+      box-shadow: 0 0 40px rgba(168, 85, 247, 0.9);
+    }
+    
+    .bar.sorted {
+      animation: sorted-glow 0.8s ease-out forwards;
+      box-shadow: 0 0 30px rgba(16, 185, 129, 0.8), inset 0 0 20px rgba(16, 185, 129, 0.2);
+    }
+    
+    .bar.pivot {
+      animation: pivot-spin 0.5s cubic-bezier(0.68, -0.55, 0.265, 1.55) forwards;
+      box-shadow: 0 0 40px rgba(245, 158, 11, 1);
+    }
+    
+    @keyframes comparing-pulse {
+      0% { transform: scale(1) rotateZ(0deg); }
+      50% { transform: scale(1.15) rotateZ(2deg); box-shadow: 0 0 40px rgba(99, 102, 241, 1); }
+      100% { transform: scale(1.1) rotateZ(0deg); }
+    }
+    
+    @keyframes swapping-flip {
+      0% { transform: scale(1) rotateY(0deg) rotateX(0deg); }
+      50% { transform: scale(1.2) rotateY(180deg) rotateX(10deg); }
+      100% { transform: scale(1) rotateY(0deg) rotateX(0deg); }
+    }
+    
+    @keyframes sorted-glow {
+      0% { transform: scale(1) translateY(0); }
+      50% { transform: scale(1.08) translateY(-5px); }
+      100% { transform: scale(1) translateY(0); background: linear-gradient(to top, #059669, #10b981) !important; }
+    }
+    
+    @keyframes pivot-spin {
+      0% { transform: scale(1) rotate(0deg); }
+      50% { transform: scale(1.15) rotate(180deg); }
+      100% { transform: scale(1.05) rotate(360deg); background: linear-gradient(135deg, #f59e0b, #fbbf24) !important; }
+    }
+    
+    .gradient-bg {
+      background: linear-gradient(135deg, #0a0e27 0%, #16213e 30%, #0f3460 60%, #16213e 100%);
+      position: relative;
+      overflow: hidden;
+    }
+    
+    .gradient-bg::before {
+      content: '';
+      position: absolute;
+      top: -50%;
+      left: -50%;
+      width: 200%;
+      height: 200%;
+      background: radial-gradient(circle, rgba(99, 102, 241, 0.1) 0%, transparent 50%);
+      animation: float-background 20s ease-in-out infinite;
+      pointer-events: none;
+    }
+    
+    @keyframes float-background {
+      0%, 100% { transform: translate(0, 0); }
+      50% { transform: translate(30px, 30px); }
+    }
+    
+    .glass-card {
+      background: rgba(30, 41, 59, 0.4);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(148, 163, 184, 0.1);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+    }
+    
+    .glow-button {
+      position: relative;
+      overflow: hidden;
+      transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+    }
+    
+    .glow-button::before {
+      content: '';
+      position: absolute;
+      top: -50%;
+      left: -50%;
+      width: 200%;
+      height: 200%;
+      background: radial-gradient(circle, rgba(255,255,255,0.3) 0%, transparent 60%);
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+    
+    .glow-button:hover::before {
+      opacity: 1;
+    }
+    
+    .glow-button:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 25px rgba(0, 0, 0, 0.4);
+    }
+    
+    .glow-button:active {
+      transform: translateY(0);
+    }
+    
+    .step-indicator {
+      animation: fade-in-up 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    
+    @keyframes fade-in-up {
+      from { 
+        opacity: 0; 
+        transform: translateY(10px);
+      }
+      to { 
+        opacity: 1; 
+        transform: translateY(0);
+      }
+    }
+    
+    .speed-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #6366f1, #8b5cf6);
+      cursor: pointer;
+      box-shadow: 0 0 15px rgba(99, 102, 241, 0.6), 0 0 30px rgba(139, 92, 246, 0.3);
+      border: 2px solid rgba(255, 255, 255, 0.2);
+      transition: all 0.2s;
+    }
+    
+    .speed-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.2);
+      box-shadow: 0 0 25px rgba(99, 102, 241, 0.9);
+    }
+    
+    .speed-slider::-moz-range-thumb {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #6366f1, #8b5cf6);
+      cursor: pointer;
+      border: 2px solid rgba(255, 255, 255, 0.2);
+      box-shadow: 0 0 15px rgba(99, 102, 241, 0.6);
+      transition: all 0.2s;
+    }
+    
+    .code-highlight {
+      background: rgba(99, 102, 241, 0.4);
+      border-left: 3px solid #6366f1;
+      padding-left: 8px;
+      display: inline-block;
+      border-radius: 4px;
+    }
+    
+    .bar-label {
+      font-weight: 600;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+      font-size: 11px;
+    }
+  </style>
+  <style>@view-transition { navigation: auto; }</style>
+  <script src="/_sdk/data_sdk.js" type="text/javascript"></script>
+ </head>
+ <body class="h-full gradient-bg text-white overflow-auto">
+  <div class="min-h-full w-full p-6 md:p-8 relative z-10">
+   <div class="max-w-5xl mx-auto"><!-- Header -->
+    <header class="text-center mb-8">
+     <div class="inline-flex items-center gap-3 mb-4 animate-pulse">
+      <svg class="w-10 h-10 text-indigo-400" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
+      </svg>
+      <h1 id="main-title" class="text-3xl md:text-4xl font-bold bg-gradient-to-r from-indigo-400 via-purple-400 to-pink-400 bg-clip-text text-transparent">Algorithm Tutor</h1>
+     </div>
+     <p id="subtitle" class="text-slate-400 text-lg">Learn sorting algorithms through interactive visualization</p>
+    </header><!-- Data Input Section -->
+    <div class="glass-card rounded-2xl p-6 mb-6 border-l-4 border-indigo-500"><label class="text-slate-200 font-semibold block mb-3">📊 Enter Array Values (comma-separated):</label>
+     <div class="flex gap-3"><input type="text" id="arrayInput" placeholder="Example: 64, 34, 25, 12, 22, 11, 90" class="flex-1 bg-slate-900/50 border border-slate-600 rounded-lg px-4 py-3 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all placeholder-slate-500"> <button id="loadArrayBtn" class="glow-button bg-gradient-to-r from-teal-600 to-cyan-600 hover:from-teal-500 hover:to-cyan-500 px-8 py-3 rounded-xl font-semibold transition-all flex items-center gap-2 whitespace-nowrap">
+       <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+       </svg> Load Data </button>
+     </div>
+     <p id="arrayError" class="text-red-400 text-sm mt-2 hidden step-indicator"></p>
+     <p class="text-slate-400 text-xs mt-2">💡 Tip: Use numbers separated by commas. Leave empty to generate random data.</p>
+    </div><!-- Controls -->
+    <div class="glass-card rounded-2xl p-6 mb-6">
+     <div class="flex flex-wrap items-center justify-center gap-4 mb-6">
+      <div class="flex items-center gap-3"><label for="algorithmSelect" class="text-slate-300 font-medium">Algorithm:</label> <select id="algorithmSelect" class="bg-slate-900/50 border border-slate-600 rounded-lg px-4 py-2 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer hover:border-indigo-500 transition-all"> <option value="bubble">Bubble Sort</option> <option value="selection">Selection Sort</option> <option value="insertion">Insertion Sort</option> <option value="quick">Quick Sort</option> <option value="merge">Merge Sort</option> </select>
+      </div>
+      <div class="flex items-center gap-3"><label for="speedSlider" class="text-slate-300 font-medium">Speed:</label> <input type="range" id="speedSlider" min="1" max="10" value="5" class="speed-slider w-28 h-2 bg-slate-700/50 rounded-lg appearance-none cursor-pointer"> <span id="speedValue" class="text-slate-300 w-8 font-semibold">5x</span>
+      </div>
+     </div>
+     <div class="flex flex-wrap justify-center gap-3"><button id="startBtn" class="glow-button bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 px-6 py-3 rounded-xl font-semibold transition-all flex items-center gap-2">
+       <svg class="w-5 h-5" fill="currentColor" viewbox="0 0 20 20"><path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z" />
+       </svg> Start </button> <button id="pauseBtn" class="glow-button bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 px-6 py-3 rounded-xl font-semibold transition-all flex items-center gap-2 hidden">
+       <svg class="w-5 h-5" fill="currentColor" viewbox="0 0 20 20"><path fill-rule="evenodd" d="M5.75 3a.75.75 0 00-.75.75v12.5c0 .414.336.75.75.75h2.5a.75.75 0 00.75-.75V3.75A.75.75 0 008.25 3h-2.5zm6 0a.75.75 0 00-.75.75v12.5c0 .414.336.75.75.75h2.5a.75.75 0 00.75-.75V3.75a.75.75 0 00-.75-.75h-2.5z" />
+       </svg> Pause </button> <button id="resumeBtn" class="glow-button bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-500 hover:to-emerald-500 px-6 py-3 rounded-xl font-semibold transition-all flex items-center gap-2 hidden">
+       <svg class="w-5 h-5" fill="currentColor" viewbox="0 0 20 20"><path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z" />
+       </svg> Resume </button> <button id="resetBtn" class="glow-button bg-gradient-to-r from-slate-600 to-slate-700 hover:from-slate-500 hover:to-slate-600 px-6 py-3 rounded-xl font-semibold transition-all flex items-center gap-2">
+       <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+       </svg> Reset </button> <button id="stepBtn" class="glow-button bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 px-6 py-3 rounded-xl font-semibold transition-all flex items-center gap-2">
+       <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 5l7 7-7 7M5 5l7 7-7 7" />
+       </svg> Step </button>
+     </div>
+    </div><!-- Visualization Area -->
+    <div class="glass-card rounded-2xl p-6 mb-6">
+     <div class="flex items-center justify-between mb-4">
+      <h2 class="text-xl font-semibold text-slate-200">✨ Visualization</h2>
+      <div id="statsDisplay" class="text-sm text-slate-300 font-mono bg-slate-900/30 px-4 py-2 rounded-lg border border-slate-700"><span>Comparisons: <span id="comparisons" class="text-indigo-400 font-bold">0</span></span> <span class="mx-3">|</span> <span>Swaps: <span id="swaps" class="text-pink-400 font-bold">0</span></span>
+      </div>
+     </div>
+     <div id="barsContainer" class="flex items-end justify-center gap-2 h-72 bg-gradient-to-b from-slate-900/20 to-slate-900/60 rounded-xl p-6 backdrop-blur-sm relative overflow-hidden">
+      <div class="absolute inset-0 bg-gradient-to-r from-indigo-500/0 via-purple-500/5 to-pink-500/0 rounded-xl pointer-events-none"></div><!-- Bars will be generated here -->
+     </div>
+     <div id="statusMessage" class="mt-4 text-center text-slate-300 step-indicator min-h-6">
+      📥 Enter data above and click "Load Data" to begin
+     </div>
+    </div><!-- Code & Explanation -->
+    <div class="grid md:grid-cols-2 gap-6"><!-- Code Display -->
+     <div class="glass-card rounded-2xl p-6">
+      <h2 class="text-xl font-semibold text-slate-200 mb-4 flex items-center gap-2">
+       <svg class="w-5 h-5 text-indigo-400" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
+       </svg> Pseudocode</h2>
+      <pre id="codeDisplay" class="code-font text-sm bg-slate-900/70 rounded-xl p-4 overflow-x-auto leading-relaxed border border-slate-700"></pre>
+     </div><!-- Explanation -->
+     <div class="glass-card rounded-2xl p-6">
+      <h2 class="text-xl font-semibold text-slate-200 mb-4 flex items-center gap-2">
+       <svg class="w-5 h-5 text-purple-400" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+       </svg> How It Works</h2>
+      <div id="explanationDisplay" class="text-slate-300 leading-relaxed space-y-3 text-sm"><!-- Explanation will be shown here -->
+      </div>
+      <div class="mt-4 pt-4 border-t border-slate-700">
+       <h3 class="text-sm font-semibold text-slate-400 mb-3">⏱️ Complexity</h3>
+       <div id="complexityDisplay" class="text-xs space-y-2 font-mono"><!-- Complexity info will be shown here -->
+       </div>
+      </div>
+     </div>
+    </div><!-- Legend -->
+    <div class="glass-card rounded-2xl p-4 mt-6">
+     <div class="flex flex-wrap justify-center gap-8 text-sm">
+      <div class="flex items-center gap-3">
+       <div class="w-5 h-5 rounded bg-gradient-to-b from-indigo-500 to-indigo-700 shadow-lg shadow-indigo-500/50"></div><span class="text-slate-300">Unsorted</span>
+      </div>
+      <div class="flex items-center gap-3">
+       <div class="w-5 h-5 rounded bg-gradient-to-b from-indigo-400 to-blue-600 shadow-lg shadow-indigo-500/70 animate-pulse"></div><span class="text-slate-300">Comparing</span>
+      </div>
+      <div class="flex items-center gap-3">
+       <div class="w-5 h-5 rounded bg-gradient-to-b from-amber-400 to-orange-600 shadow-lg shadow-amber-500/70"></div><span class="text-slate-300">Pivot</span>
+      </div>
+      <div class="flex items-center gap-3">
+       <div class="w-5 h-5 rounded bg-gradient-to-b from-emerald-400 to-green-700 shadow-lg shadow-emerald-500/70"></div><span class="text-slate-300">Sorted</span>
+      </div>
+     </div>
+    </div>
+   </div>
+  </div>
+  <script>
+    const defaultConfig = {
+      main_title: 'Algorithm Tutor',
+      subtitle: 'Learn sorting algorithms through interactive visualization',
+      font_family: 'Space Grotesk'
+    };
+
+    let config = { ...defaultConfig };
+
+    // Algorithm data
+    const algorithmData = {
+      bubble: {
+        name: 'Bubble Sort',
+        code: `function bubbleSort(arr):
+    n = length(arr)
+    for i from 0 to n-1:
+        for j from 0 to n-i-2:
+            <span class="highlight">if arr[j] > arr[j+1]:</span>
+                <span class="highlight">swap(arr[j], arr[j+1])</span>
+    return arr`,
+        explanation: `<p><strong>Bubble Sort</strong> is the simplest sorting algorithm. It repeatedly steps through the list, compares adjacent elements, and swaps them if they're in the wrong order.</p>
+<p>The algorithm gets its name because smaller elements "bubble" to the top of the list with each pass.</p>
+<p><strong>Best for:</strong> Educational purposes, small datasets, nearly sorted arrays.</p>`,
+        complexity: {
+          time: { best: 'O(n)', average: 'O(n²)', worst: 'O(n²)' },
+          space: 'O(1)'
+        }
+      },
+      selection: {
+        name: 'Selection Sort',
+        code: `function selectionSort(arr):
+    n = length(arr)
+    for i from 0 to n-1:
+        <span class="highlight">minIdx = i</span>
+        for j from i+1 to n:
+            <span class="highlight">if arr[j] < arr[minIdx]:</span>
+                minIdx = j
+        <span class="highlight">swap(arr[i], arr[minIdx])</span>
+    return arr`,
+        explanation: `<p><strong>Selection Sort</strong> divides the array into sorted and unsorted regions. It repeatedly finds the minimum element from the unsorted part and moves it to the sorted part.</p>
+<p>Unlike Bubble Sort, it makes only one swap per pass through the array.</p>
+<p><strong>Best for:</strong> Small datasets, situations where memory writes are expensive.</p>`,
+        complexity: {
+          time: { best: 'O(n²)', average: 'O(n²)', worst: 'O(n²)' },
+          space: 'O(1)'
+        }
+      },
+      insertion: {
+        name: 'Insertion Sort',
+        code: `function insertionSort(arr):
+    for i from 1 to length(arr):
+        <span class="highlight">key = arr[i]</span>
+        j = i - 1
+        <span class="highlight">while j >= 0 and arr[j] > key:</span>
+            arr[j+1] = arr[j]
+            j = j - 1
+        <span class="highlight">arr[j+1] = key</span>
+    return arr`,
+        explanation: `<p><strong>Insertion Sort</strong> builds the final sorted array one item at a time. It takes each element and inserts it into its correct position among the previously sorted elements.</p>
+<p>Think of it like sorting playing cards in your hand - you pick up cards one by one and insert them in the right place.</p>
+<p><strong>Best for:</strong> Small datasets, nearly sorted arrays, online sorting.</p>`,
+        complexity: {
+          time: { best: 'O(n)', average: 'O(n²)', worst: 'O(n²)' },
+          space: 'O(1)'
+        }
+      },
+      quick: {
+        name: 'Quick Sort',
+        code: `function quickSort(arr, low, high):
+    if low < high:
+        <span class="highlight">pivot = partition(arr, low, high)</span>
+        quickSort(arr, low, pivot - 1)
+        quickSort(arr, pivot + 1, high)
+
+function partition(arr, low, high):
+    <span class="highlight">pivot = arr[high]</span>
+    i = low - 1
+    for j from low to high-1:
+        <span class="highlight">if arr[j] <= pivot:</span>
+            swap(arr[i], arr[j])
+    <span class="highlight">swap(arr[i+1], arr[high])</span>
+    return i + 1`,
+        explanation: `<p><strong>Quick Sort</strong> is a divide-and-conquer algorithm. It picks a "pivot" element and partitions the array around it, placing smaller elements before and larger elements after.</p>
+<p>It then recursively sorts the sub-arrays. It's one of the most efficient sorting algorithms in practice.</p>
+<p><strong>Best for:</strong> Large datasets, general-purpose sorting, when average performance matters most.</p>`,
+        complexity: {
+          time: { best: 'O(n log n)', average: 'O(n log n)', worst: 'O(n²)' },
+          space: 'O(log n)'
+        }
+      },
+      merge: {
+        name: 'Merge Sort',
+        code: `function mergeSort(arr):
+    if length(arr) <= 1:
+        return arr
+    <span class="highlight">mid = length(arr) / 2</span>
+    left = mergeSort(arr[0...mid])
+    right = mergeSort(arr[mid...end])
+    <span class="highlight">return merge(left, right)</span>
+
+function merge(left, right):
+    result = []
+    while left and right not empty:
+        <span class="highlight">if left[0] <= right[0]:</span>
+            append left[0]
+        else:
+            append right[0]
+    return result`,
+        explanation: `<p><strong>Merge Sort</strong> is a stable, divide-and-conquer algorithm. It divides the array into halves, recursively sorts them, and then merges the sorted halves back together.</p>
+<p>It guarantees O(n log n) time complexity in all cases, making it predictable and reliable.</p>
+<p><strong>Best for:</strong> Linked lists, external sorting, when stable sort is needed.</p>`,
+        complexity: {
+          time: { best: 'O(n log n)', average: 'O(n log n)', worst: 'O(n log n)' },
+          space: 'O(n)'
+        }
+      }
+    };
+
+    // State
+    let array = [];
+    let sortingSteps = [];
+    let currentStep = 0;
+    let isRunning = false;
+    let isPaused = false;
+    let speed = 5;
+    let comparisons = 0;
+    let swapCount = 0;
+
+    // DOM Elements
+    const arrayInput = document.getElementById('arrayInput');
+    const loadArrayBtn = document.getElementById('loadArrayBtn');
+    const arrayError = document.getElementById('arrayError');
+    const barsContainer = document.getElementById('barsContainer');
+    const algorithmSelect = document.getElementById('algorithmSelect');
+    const speedSlider = document.getElementById('speedSlider');
+    const speedValue = document.getElementById('speedValue');
+    const startBtn = document.getElementById('startBtn');
+    const pauseBtn = document.getElementById('pauseBtn');
+    const resumeBtn = document.getElementById('resumeBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const stepBtn = document.getElementById('stepBtn');
+    const statusMessage = document.getElementById('statusMessage');
+    const codeDisplay = document.getElementById('codeDisplay');
+    const explanationDisplay = document.getElementById('explanationDisplay');
+    const complexityDisplay = document.getElementById('complexityDisplay');
+    const comparisonsEl = document.getElementById('comparisons');
+    const swapsEl = document.getElementById('swaps');
+
+    // Load array from input
+    loadArrayBtn.addEventListener('click', () => {
+      const input = arrayInput.value.trim();
+      arrayError.classList.add('hidden');
+      
+      if (input === '') {
+        // Generate random array
+        generateRandomArray();
+        statusMessage.textContent = '🎲 Random array generated! Click "Start" to begin.';
+      } else {
+        // Parse user input
+        const values = input.split(',').map(v => {
+          const num = parseInt(v.trim());
+          return isNaN(num) ? null : num;
+        });
+        
+        if (values.some(v => v === null) || values.length === 0) {
+          arrayError.textContent = '❌ Invalid input! Please enter numbers separated by commas.';
+          arrayError.classList.remove('hidden');
+          return;
+        }
+        
+        if (values.length > 50) {
+          arrayError.textContent = '⚠️ Maximum 50 values allowed for better visualization.';
+          arrayError.classList.remove('hidden');
+          return;
+        }
+        
+        array = values;
+        sortingSteps = [];
+        currentStep = 0;
+        comparisons = 0;
+        swapCount = 0;
+        updateStats();
+        renderBars();
+        updateButtonStates();
+        statusMessage.textContent = `✅ Loaded ${values.length} values! Click "Start" to begin.`;
+      }
+    });
+
+    function generateRandomArray() {
+      const size = Math.floor(Math.random() * 16) + 8;
+      array = [];
+      for (let i = 0; i < size; i++) {
+        array.push(Math.floor(Math.random() * 95) + 5);
+      }
+      sortingSteps = [];
+      currentStep = 0;
+      comparisons = 0;
+      swapCount = 0;
+      updateStats();
+      renderBars();
+      updateButtonStates();
+    }
+
+    function renderBars() {
+      barsContainer.innerHTML = '<div class="absolute inset-0 bg-gradient-to-r from-indigo-500/0 via-purple-500/5 to-pink-500/0 rounded-xl pointer-events-none"></div>';
+      const maxVal = Math.max(...array);
+      const barWidth = Math.max(18, Math.floor((barsContainer.clientWidth - array.length * 8) / array.length));
+      
+      array.forEach((val, idx) => {
+        const bar = document.createElement('div');
+        bar.className = 'bar relative flex flex-col items-center justify-end transition-all';
+        bar.style.width = `${barWidth}px`;
+        bar.style.height = `${(val / maxVal) * 240}px`;
+        bar.style.background = 'linear-gradient(135deg, #4f46e5 0%, #818cf8 100%)';
+        bar.dataset.index = idx;
+        
+        const label = document.createElement('span');
+        label.className = 'bar-label text-white absolute bottom-1 pointer-events-none';
+        label.textContent = val;
+        bar.appendChild(label);
+        
+        barsContainer.appendChild(bar);
+      });
+    }
+
+    function updateAlgorithmInfo() {
+      const algo = algorithmData[algorithmSelect.value];
+      codeDisplay.innerHTML = algo.code.replace(/\n/g, '<br>').replace(/<span class="highlight">/g, '<span class="code-highlight">');
+      explanationDisplay.innerHTML = algo.explanation;
+      
+      const { time, space } = algo.complexity;
+      complexityDisplay.innerHTML = `
+        <div class="flex justify-between"><span>Time (Best):</span><span class="text-green-400 font-bold">${time.best}</span></div>
+        <div class="flex justify-between"><span>Time (Avg):</span><span class="text-amber-400 font-bold">${time.average}</span></div>
+        <div class="flex justify-between"><span>Time (Worst):</span><span class="text-red-400 font-bold">${time.worst}</span></div>
+        <div class="flex justify-between"><span>Space:</span><span class="text-indigo-400 font-bold">${space}</span></div>
+      `;
+    }
+
+    function updateStats() {
+      comparisonsEl.textContent = comparisons;
+      swapsEl.textContent = swapCount;
+    }
+
+    // Sorting algorithms
+    function generateBubbleSortSteps() {
+      const arr = [...array];
+      const steps = [];
+      const n = arr.length;
+      
+      for (let i = 0; i < n - 1; i++) {
+        for (let j = 0; j < n - i - 1; j++) {
+          steps.push({ type: 'compare', indices: [j, j + 1], array: [...arr], message: `Comparing ${arr[j]} and ${arr[j + 1]}` });
+          if (arr[j] > arr[j + 1]) {
+            [arr[j], arr[j + 1]] = [arr[j + 1], arr[j]];
+            steps.push({ type: 'swap', indices: [j, j + 1], array: [...arr], message: `Swapped ${arr[j + 1]} and ${arr[j]}` });
+          }
+        }
+        steps.push({ type: 'sorted', indices: [n - i - 1], array: [...arr], message: `✓ Position ${n - i - 1} sorted` });
+      }
+      steps.push({ type: 'complete', array: [...arr], message: '🎉 Sorting complete!' });
+      return steps;
+    }
+
+    function generateSelectionSortSteps() {
+      const arr = [...array];
+      const steps = [];
+      const n = arr.length;
+      
+      for (let i = 0; i < n - 1; i++) {
+        let minIdx = i;
+        steps.push({ type: 'pivot', indices: [i], array: [...arr], message: `Finding minimum from index ${i}` });
+        
+        for (let j = i + 1; j < n; j++) {
+          steps.push({ type: 'compare', indices: [minIdx, j], array: [...arr], message: `Comparing ${arr[minIdx]} and ${arr[j]}` });
+          if (arr[j] < arr[minIdx]) {
+            minIdx = j;
+          }
+        }
+        
+        if (minIdx !== i) {
+          [arr[i], arr[minIdx]] = [arr[minIdx], arr[i]];
+          steps.push({ type: 'swap', indices: [i, minIdx], array: [...arr], message: `Placed ${arr[i]} at position ${i}` });
+        }
+        steps.push({ type: 'sorted', indices: [i], array: [...arr], message: `✓ Position ${i} sorted` });
+      }
+      steps.push({ type: 'complete', array: [...arr], message: '🎉 Sorting complete!' });
+      return steps;
+    }
+
+    function generateInsertionSortSteps() {
+      const arr = [...array];
+      const steps = [];
+      const n = arr.length;
+      
+      steps.push({ type: 'sorted', indices: [0], array: [...arr], message: `Starting with first element: ${arr[0]}` });
+      
+      for (let i = 1; i < n; i++) {
+        const key = arr[i];
+        let j = i - 1;
+        steps.push({ type: 'pivot', indices: [i], array: [...arr], message: `Inserting ${key}` });
+        
+        while (j >= 0 && arr[j] > key) {
+          steps.push({ type: 'compare', indices: [j, j + 1], array: [...arr], message: `${arr[j]} > ${key}, shifting` });
+          arr[j + 1] = arr[j];
+          j--;
+        }
+        arr[j + 1] = key;
+        steps.push({ type: 'sorted', indices: Array.from({ length: i + 1 }, (_, k) => k), array: [...arr], message: `✓ First ${i + 1} elements sorted` });
+      }
+      steps.push({ type: 'complete', array: [...arr], message: '🎉 Sorting complete!' });
+      return steps;
+    }
+
+    function generateQuickSortSteps() {
+      const arr = [...array];
+      const steps = [];
+      const sortedIndices = new Set();
+      
+      function partition(low, high) {
+        const pivot = arr[high];
+        steps.push({ type: 'pivot', indices: [high], array: [...arr], message: `Pivot: ${pivot}` });
+        
+        let i = low - 1;
+        
+        for (let j = low; j < high; j++) {
+          steps.push({ type: 'compare', indices: [j, high], array: [...arr], message: `${arr[j]} vs ${pivot}` });
+          if (arr[j] <= pivot) {
+            i++;
+            if (i !== j) {
+              [arr[i], arr[j]] = [arr[j], arr[i]];
+              steps.push({ type: 'swap', indices: [i, j], array: [...arr], message: `Swapped` });
+            }
+          }
+        }
+        
+        [arr[i + 1], arr[high]] = [arr[high], arr[i + 1]];
+        steps.push({ type: 'swap', indices: [i + 1, high], array: [...arr], message: `Placed pivot ${arr[i + 1]}` });
+        sortedIndices.add(i + 1);
+        steps.push({ type: 'sorted', indices: [i + 1], array: [...arr], message: `✓ Pivot at correct position` });
+        
+        return i + 1;
+      }
+      
+      function quickSort(low, high) {
+        if (low < high) {
+          const pi = partition(low, high);
+          quickSort(low, pi - 1);
+          quickSort(pi + 1, high);
+        }
+      }
+      
+      quickSort(0, arr.length - 1);
+      steps.push({ type: 'complete', array: [...arr], message: '🎉 Sorting complete!' });
+      return steps;
+    }
+
+    function generateMergeSortSteps() {
+      const arr = [...array];
+      const steps = [];
+      
+      function merge(left, mid, right) {
+        const leftArr = arr.slice(left, mid + 1);
+        const rightArr = arr.slice(mid + 1, right + 1);
+        
+        steps.push({ type: 'compare', indices: Array.from({ length: right - left + 1 }, (_, i) => left + i), array: [...arr], message: `Merging subarrays` });
+        
+        let i = 0, j = 0, k = left;
+        
+        while (i < leftArr.length && j < rightArr.length) {
+          if (leftArr[i] <= rightArr[j]) {
+            arr[k] = leftArr[i];
+            i++;
+          } else {
+            arr[k] = rightArr[j];
+            j++;
+          }
+          steps.push({ type: 'swap', indices: [k], array: [...arr], message: `Placed ${arr[k]}` });
+          k++;
+        }
+        
+        while (i < leftArr.length) {
+          arr[k] = leftArr[i];
+          steps.push({ type: 'swap', indices: [k], array: [...arr], message: `Placed ${arr[k]}` });
+          i++;
+          k++;
+        }
+        
+        while (j < rightArr.length) {
+          arr[k] = rightArr[j];
+          steps.push({ type: 'swap', indices: [k], array: [...arr], message: `Placed ${arr[k]}` });
+          j++;
+          k++;
+        }
+      }
+      
+      function mergeSort(left, right) {
+        if (left < right) {
+          const mid = Math.floor((left + right) / 2);
+          steps.push({ type: 'pivot', indices: [mid], array: [...arr], message: `Dividing...` });
+          mergeSort(left, mid);
+          mergeSort(mid + 1, right);
+          merge(left, mid, right);
+        }
+      }
+      
+      mergeSort(0, arr.length - 1);
+      
+      for (let i = 0; i < arr.length; i++) {
+        steps.push({ type: 'sorted', indices: [i], array: [...arr] });
+      }
+      steps.push({ type: 'complete', array: [...arr], message: '🎉 Sorting complete!' });
+      return steps;
+    }
+
+    function generateSteps() {
+      const algo = algorithmSelect.value;
+      switch (algo) {
+        case 'bubble': return generateBubbleSortSteps();
+        case 'selection': return generateSelectionSortSteps();
+        case 'insertion': return generateInsertionSortSteps();
+        case 'quick': return generateQuickSortSteps();
+        case 'merge': return generateMergeSortSteps();
+        default: return generateBubbleSortSteps();
+      }
+    }
+
+    function applyStep(step) {
+      const bars = barsContainer.querySelectorAll('.bar');
+      
+      // Reset all bars
+      bars.forEach(bar => {
+        bar.classList.remove('comparing', 'swapping', 'pivot');
+        if (!bar.classList.contains('sorted')) {
+          bar.style.background = 'linear-gradient(135deg, #4f46e5 0%, #818cf8 100%)';
+        }
+      });
+      
+      // Update array
+      array = [...step.array];
+      
+      // Re-render heights
+      const maxVal = Math.max(...array);
+      bars.forEach((bar, idx) => {
+        bar.style.height = `${(array[idx] / maxVal) * 240}px`;
+        bar.querySelector('span').textContent = array[idx];
+      });
+      
+      // Apply styling
+      switch (step.type) {
+        case 'compare':
+          step.indices.forEach(i => {
+            if (bars[i]) {
+              bars[i].classList.add('comparing');
+              bars[i].style.background = 'linear-gradient(135deg, #6366f1 0%, #a78bfa 100%)';
+            }
+          });
+          comparisons++;
+          break;
+        case 'swap':
+          step.indices.forEach(i => {
+            if (bars[i]) {
+              bars[i].classList.add('swapping');
+              bars[i].style.background = 'linear-gradient(135deg, #a855f7 0%, #d8b4fe 100%)';
+            }
+          });
+          swapCount++;
+          break;
+        case 'pivot':
+          step.indices.forEach(i => {
+            if (bars[i]) {
+              bars[i].classList.add('pivot');
+              bars[i].style.background = 'linear-gradient(135deg, #f59e0b 0%, #fbbf24 100%)';
+            }
+          });
+          break;
+        case 'sorted':
+          step.indices.forEach(i => {
+            if (bars[i] && !bars[i].classList.contains('sorted')) {
+              bars[i].classList.add('sorted');
+            }
+          });
+          break;
+        case 'complete':
+          bars.forEach(bar => {
+            if (!bar.classList.contains('sorted')) {
+              bar.classList.add('sorted');
+            }
+          });
+          break;
+      }
+      
+      updateStats();
+      statusMessage.textContent = step.message || '';
+    }
+
+    async function runAnimation() {
+      while (currentStep < sortingSteps.length && isRunning && !isPaused) {
+        applyStep(sortingSteps[currentStep]);
+        currentStep++;
+        await new Promise(resolve => setTimeout(resolve, 1100 - speed * 100));
+      }
+      
+      if (currentStep >= sortingSteps.length) {
+        isRunning = false;
+        updateButtonStates();
+      }
+    }
+
+    function updateButtonStates() {
+      if (isRunning && !isPaused) {
+        startBtn.classList.add('hidden');
+        pauseBtn.classList.remove('hidden');
+        resumeBtn.classList.add('hidden');
+        stepBtn.disabled = true;
+        stepBtn.classList.add('opacity-50');
+      } else if (isRunning && isPaused) {
+        startBtn.classList.add('hidden');
+        pauseBtn.classList.add('hidden');
+        resumeBtn.classList.remove('hidden');
+        stepBtn.disabled = false;
+        stepBtn.classList.remove('opacity-50');
+      } else {
+        startBtn.classList.remove('hidden');
+        pauseBtn.classList.add('hidden');
+        resumeBtn.classList.add('hidden');
+        stepBtn.disabled = false;
+        stepBtn.classList.remove('opacity-50');
+      }
+    }
+
+    // Event Listeners
+    startBtn.addEventListener('click', () => {
+      if (array.length === 0) {
+        statusMessage.textContent = '❌ Please load data first!';
+        return;
+      }
+      if (sortingSteps.length === 0) {
+        sortingSteps = generateSteps();
+      }
+      isRunning = true;
+      isPaused = false;
+      updateButtonStates();
+      runAnimation();
+    });
+
+    pauseBtn.addEventListener('click', () => {
+      isPaused = true;
+      updateButtonStates();
+    });
+
+    resumeBtn.addEventListener('click', () => {
+      isPaused = false;
+      updateButtonStates();
+      runAnimation();
+    });
+
+    resetBtn.addEventListener('click', () => {
+      isRunning = false;
+      isPaused = false;
+      sortingSteps = [];
+      currentStep = 0;
+      comparisons = 0;
+      swapCount = 0;
+      updateStats();
+      renderBars();
+      updateButtonStates();
+      statusMessage.textContent = '🔄 Reset! Enter data and click "Load Data"';
+    });
+
+    stepBtn.addEventListener('click', () => {
+      if (array.length === 0) {
+        statusMessage.textContent = '❌ Please load data first!';
+        return;
+      }
+      if (sortingSteps.length === 0) {
+        sortingSteps = generateSteps();
+      }
+      if (currentStep < sortingSteps.length) {
+        applyStep(sortingSteps[currentStep]);
+        currentStep++;
+      }
+      if (currentStep >= sortingSteps.length) {
+        statusMessage.textContent = '🎉 Sorting complete!';
+      }
+    });
+
+    algorithmSelect.addEventListener('change', () => {
+      updateAlgorithmInfo();
+      if (array.length > 0) {
+        isRunning = false;
+        isPaused = false;
+        sortingSteps = [];
+        currentStep = 0;
+        comparisons = 0;
+        swapCount = 0;
+        updateStats();
+        renderBars();
+        updateButtonStates();
+      }
+    });
+
+    speedSlider.addEventListener('input', (e) => {
+      speed = parseInt(e.target.value);
+      speedValue.textContent = `${speed}x`;
+    });
+
+    // Element SDK Integration
+    function onConfigChange(cfg) {
+      const customFont = cfg.font_family || defaultConfig.font_family;
+      document.getElementById('main-title').textContent = cfg.main_title || defaultConfig.main_title;
+      document.getElementById('subtitle').textContent = cfg.subtitle || defaultConfig.subtitle;
+      document.body.style.fontFamily = `${customFont}, sans-serif`;
+    }
+
+    function mapToCapabilities(cfg) {
+      return {
+        recolorables: [],
+        borderables: [],
+        fontEditable: {
+          get: () => cfg.font_family || defaultConfig.font_family,
+          set: (value) => { cfg.font_family = value; window.elementSdk.setConfig({ font_family: value }); }
+        },
+        fontSizeable: undefined
+      };
+    }
+
+    function mapToEditPanelValues(cfg) {
+      return new Map([
+        ['main_title', cfg.main_title || defaultConfig.main_title],
+        ['subtitle', cfg.subtitle || defaultConfig.subtitle]
+      ]);
+    }
+
+    if (window.elementSdk) {
+      window.elementSdk.init({
+        defaultConfig,
+        onConfigChange,
+        mapToCapabilities,
+        mapToEditPanelValues
+      });
+      config = window.elementSdk.config || { ...defaultConfig };
+      onConfigChange(config);
+    }
+
+    updateAlgorithmInfo();
+  </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9c91783844607e69',t:'MTc3MDI4NDY3MS4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
